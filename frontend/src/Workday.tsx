@@ -6,7 +6,7 @@ type Leave={id:number;type:string;startDate:string;endDate:string;status:string}
 type Page<T>={content:T[];totalPages:number}
 const empty = {content:[],totalPages:0}
 const time=(value:string)=>new Date(value).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})
-export default function Workday({token,onExpired}:{token:string;onExpired:()=>void}){
+export default function Workday({token,onExpired,onChange}:{token:string;onExpired:()=>void;onChange:()=>void}){
   const [section,setSection]=useState<'Attendance'|'Leave'>('Attendance')
   const [page,setPage]=useState(0)
   const [shifts,setShifts]=useState<Page<Shift>>(empty)
@@ -28,7 +28,7 @@ export default function Workday({token,onExpired}:{token:string;onExpired:()=>vo
   },[section,page,token,revision,expired])
   async function action(path:string,body:unknown={},method='post'){
     setBusy(true);setMessage('')
-    try{await axios.request({url:'/api/'+path,method,data:body,headers});setRevision(n=>n+1);return true}
+    try{await axios.request({url:'/api/'+path,method,data:body,headers});setRevision(n=>n+1);onChange();return true}
     catch(error){const status=axios.isAxiosError(error)?error.response?.status:0
       if(status===401)expired()
       setMessage(status===409?'This action conflicts with an existing record.':status===400?'Check the dates and required fields.':'The request could not be completed.');return false

@@ -34,6 +34,31 @@ class AdminIntegrationTests {
         api.perform(get("/api/dashboard/admin").header("Authorization",token)).andExpect(status().isOk());
         api.perform(get("/api/reports/employees?department=Finance").header("Authorization",token))
             .andExpect(status().isOk()).andExpect(jsonPath("$[0].email").value("asha@example.test"));
+        for(String kind:java.util.List.of("attendance","monthly","departments","employee-summary","leaves"))
+            api.perform(get("/api/reports/"+kind).header("Authorization",token)).andExpect(status().isOk());
+        var recovery=api.perform(post("/api/employees/"+id+"/recovery").header("Authorization",token))
+            .andExpect(status().isOk()).andReturn();
+        String code=json.readTree(recovery.getResponse().getContentAsString()).get("code").asText();
+        String reset=json.writeValueAsString(java.util.Map.of("code",code,"password","replacement password"));
+        api.perform(post("/api/auth/reset").contentType("application/json").content(reset)).andExpect(status().isOk());
+        api.perform(post("/api/auth/reset").contentType("application/json").content(reset)).andExpect(status().isBadRequest());
+        var employeeLogin=api.perform(post("/api/auth/login").contentType("application/json")
+            .content(json.writeValueAsString(java.util.Map.of("email","asha@example.test","password","replacement password"))))
+            .andExpect(status().isOk()).andReturn();
+        String worker="Bearer "+json.readTree(employeeLogin.getResponse().getContentAsString()).get("accessToken").asText();
+        api.perform(put("/api/profile").header("Authorization",worker).contentType("application/json").content("{\"phone\":\"01234\"}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.phone").value("01234"));
+        api.perform(get("/api/dashboard/employee").header("Authorization",worker)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.profile.email").value("asha@example.test"));
+        var submitted=api.perform(post("/api/leaves").header("Authorization",worker).contentType("application/json")
+            .content("{\"type\":\"EARNED\",\"startDate\":\"2099-10-02\",\"endDate\":\"2099-10-02\",\"reason\":\"Travel\"}"))
+            .andExpect(status().isOk()).andReturn();
+        long leaveId=json.readTree(submitted.getResponse().getContentAsString()).get("id").asLong();
+        api.perform(put("/api/leaves/"+leaveId+"/reject").header("Authorization",token).contentType("application/json")
+            .content("{\"remarks\":\"Schedule conflict\"}")).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("REJECTED"));
+        api.perform(get("/api/leaves?status=REJECTED&type=EARNED&employee="+id).header("Authorization",token))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1));
+        api.perform(get("/api/attendance?department=Finance").header("Authorization",token)).andExpect(status().isOk());
         api.perform(delete("/api/employees/"+id).header("Authorization",token)).andExpect(status().isNoContent());
     }
 }

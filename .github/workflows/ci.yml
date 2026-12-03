@@ -46,7 +46,7 @@ jobs:
       - name: Build frontend
         run: cd frontend && npm run build
   containers:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: [backend, frontend]
     steps:
       - uses: actions/checkout@v4
