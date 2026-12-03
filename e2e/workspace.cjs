@@ -6,6 +6,8 @@ async function main(){
   try{
     fs.mkdirSync('screenshots',{recursive:true})
     const page=await browser.newPage({viewport:{width:1440,height:1000}})
+    page.on("pageerror",error=>console.error("Browser error",error.message))
+    page.on("response",r=>{if(r.status()>=400)console.log("HTTP",r.status(),new URL(r.url()).pathname)})
     await page.goto('http://localhost:3000')
     await page.getByRole('heading',{name:'Welcome back'}).waitFor()
     await page.screenshot({path:'screenshots/login.png'})
