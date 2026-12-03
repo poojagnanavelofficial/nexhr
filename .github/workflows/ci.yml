@@ -26,6 +26,8 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: maven
+      - name: Generate ephemeral JWT signing key
+        run: echo "JWT_SECRET=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
       - name: Test backend
         run: mvn -B -f backend/pom.xml test
       - name: Package backend
