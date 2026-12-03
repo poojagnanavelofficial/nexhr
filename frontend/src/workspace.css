@@ -1,0 +1,11 @@
+:root{font-family:Inter,system-ui,sans-serif;color:#17223b;background:#f6f7fb}
+.access{display:grid;grid-template-columns:minmax(280px, .9fr) 1.1fr;min-height:100dvh}
+.brandpanel{background:radial-gradient(ellipse at 0% 100%,#384677,transparent 64%),#141e37;color:#fff;padding:clamp(28px,6vw,96px);display:flex;flex-direction:column;justify-content:space-between}
+.brandpanel h1{display:flex;gap:12px;align-items:center;font-size:1.35rem;font-weight:750;letter-spacing:.07em}
+.brandpanel h2{font-weight:600;font-size:clamp(2.4rem,5vw,5rem);line-height:1.04;letter-spacing:-.055em;margin:18px 0}
+.brandpanel p{color:#d6dcee}.eyebrow{font-size:.75rem;text-transform:uppercase;letter-spacing:.14em;font-weight:700}
+.accessbody{display:grid;place-items:center;padding:36px 22px}.access form,.profile{width:min(100%,410px);background:#fff;border:1px solid #dce0ea;border-radius:18px;padding:clamp(24px,3vw,42px);box-shadow:0 16px 45px #2430570a}
+.access form h2,.profile h2{font-size:1.9rem;letter-spacing:-.045em;font-weight:650}.access form>p{color:#566278;margin:6px 0 28px}
+.access label{display:block;font-size:.86rem;font-weight:600;margin:16px 0}.access input{display:block;width:100%;margin-top:6px;border:1px solid #aeb9cb;padding:11px 12px;border-radius:8px;color:#17223b}.access input:focus{outline:2px solid #725bce;outline-offset:2px}
+.access button,.profile button{display:flex;align-items:center;justify-content:center;gap:12px;background:#5341ad;color:white;border-radius:8px;padding:12px;width:100%;font-weight:650}.access button:disabled{opacity:.7}.access a{display:block;text-align:center;margin-top:18px;color:#5341ad}.access form [role=alert]{color:#a22c36}.profile{margin:8vh auto}.profile dl{margin:20px 0}.profile dt{color:#667085}.profile dd{margin-bottom:12px}
+@media(max-width:700px){.access{grid-template-columns:1fr;align-content:start}.brandpanel{padding:24px}.brandpanel>div{display:none}.accessbody{padding-top:36px}}

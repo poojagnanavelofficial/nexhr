@@ -1,25 +1,69 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { useState } from 'react'
+import axios from 'axios'
+import { Link, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
+import { useForm } from 'react-hook-form'
+import { z } from 'zod'
+import { ArrowRight, Layers3 } from 'lucide-react'
+import './workspace.css'
 
-function SetupScreen() {
-  return <main className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-    <section className="w-full max-w-xl rounded-2xl border border-slate-200 bg-white p-8 shadow-card">
-      <div className="mb-6 flex items-center gap-3">
-        <div className="grid h-11 w-11 place-items-center rounded-xl bg-violet-600 text-lg font-bold text-white">N</div>
-        <div><h1 className="text-xl font-bold tracking-tight text-slate-900">NEXHR</h1><p className="text-xs text-slate-500">Enterprise People Platform</p></div>
-      </div>
-      <p className="mb-2 text-sm font-semibold uppercase tracking-wider text-violet-600">Phase 1 · Foundation</p>
-      <h2 className="mb-3 text-3xl font-bold text-slate-900">Your people platform starts here.</h2>
-      <p className="leading-7 text-slate-600">The application foundation is configured. Authentication and operational screens will be introduced in their implementation phases and connected to the Spring Boot API.</p>
-      <div className="mt-7 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">
-        <p className="font-semibold text-slate-800">Development services</p>
-        <p className="mt-2">Frontend: Vite · localhost:5173</p>
-        <p>Backend: Spring Boot · localhost:8080</p>
-        <p>API documentation: /swagger-ui.html</p>
-      </div>
-    </section>
+const api = axios.create({ baseURL: '/api' })
+type Profile = {firstName:string; lastName:string; email:string; role:string; employeeCode:string}
+type Session = {accessToken:string; user:Profile}
+type Fields = {email:string; password:string; firstName:string; lastName:string}
+const credentials = z.object({email:z.string().email('Enter a valid email address.'), password:z.string().min(1,'Enter your password.')})
+const registration = credentials.extend({firstName:z.string().trim().min(1,'Enter your first name.'), lastName:z.string().trim().min(1,'Enter your last name.'), password:z.string().min(12,'Use at least 12 characters for your password.')})
+
+function Access({registering, onLogin}:{registering:boolean; onLogin:(s:Session)=>void}) {
+  const {register,handleSubmit,formState:{isSubmitting}} = useForm<Fields>()
+  const [message,setMessage] = useState('')
+  const navigate=useNavigate()
+  async function submit(fields:Fields) {
+    const parsed=(registering?registration:credentials).safeParse(fields)
+    if(!parsed.success){setMessage(parsed.error.issues[0].message);return}
+    setMessage('')
+    try {
+      if(registering) await api.post('/auth/register',parsed.data)
+      const {data}=await api.post<Session>('/auth/login',{email:fields.email,password:fields.password})
+      onLogin(data)
+      navigate('/')
+    } catch(error) {
+      const status=axios.isAxiosError(error)?error.response?.status:undefined
+      setMessage(status===401?'Email or password is incorrect.':status===409?'An account already uses this email.': 'Unable to complete your request. Please try again.')
+    }
+  }
+  return <main className="access">
+    <aside className="brandpanel"><h1><Layers3 aria-hidden="true"/> NEXHR</h1>
+      <div><p className="eyebrow">Employee workspace</p><h2>Your workday<br/>in one place.</h2>
+      <p>Manage your profile, attendance, and time away.</p></div></aside>
+    <section className="accessbody"><form onSubmit={handleSubmit(submit)} noValidate>
+      <h2>{registering?'Create your account':'Welcome back'}</h2>
+      <p>{registering?'Register for employee access.':'Sign in with your work email.'}</p>
+      {registering && <><label>First name<input autoComplete="given-name" {...register('firstName')}/></label>
+      <label>Last name<input autoComplete="family-name" {...register('lastName')}/></label></>}
+      <label>Work email<input type="email" autoComplete="email" {...register('email')}/></label>
+      <label>Password<input type="password" autoComplete={registering?'new-password':'current-password'} {...register('password')}/></label>
+      {message && <p role="alert">{message}</p>}
+      <button disabled={isSubmitting}>{isSubmitting?'Please wait…':registering?'Create account':'Sign in'} <ArrowRight size={16}/></button>
+      <Link to={registering?'/login':'/register'}>{registering?'Back to sign in':'Register as an employee'}</Link>
+    </form></section>
   </main>
 }
 
-export default function App() {
-  return <Routes><Route path="/" element={<SetupScreen />} /><Route path="*" element={<Navigate to="/" replace />} /></Routes>
+export default function App(){
+  const [session,setSession]=useState<Session|null>(null)
+  const [message,setMessage]=useState('')
+  async function logout(){
+    try {await api.post('/auth/logout',{}, {headers:{Authorization:'Bearer '+session?.accessToken}})}
+    catch(error){if(!axios.isAxiosError(error)||error.response?.status!==401){setMessage('Sign out failed. Please try again.'); return}}
+    setSession(null);setMessage('')
+  }
+  return <Routes>
+    <Route path="/login" element={<Access key="login" registering={false} onLogin={setSession}/>}/>
+    <Route path="/register" element={<Access key="register" registering onLogin={setSession}/>}/>
+    <Route path="/" element={session?<main className="profile"><h1>NEXHR</h1><p className="eyebrow">My profile</p>
+      <h2>{session.user.firstName} {session.user.lastName}</h2><p>{session.user.email}</p>
+      <dl><dt>Employee ID</dt><dd>{session.user.employeeCode}</dd><dt>Access level</dt><dd>{session.user.role}</dd></dl>
+      <button onClick={logout}>Sign out</button>{message && <p role="alert">{message}</p>}</main>:<Navigate to="/login" replace/>}/>
+    <Route path="*" element={<Navigate to="/" replace/>}/>
+  </Routes>
 }
