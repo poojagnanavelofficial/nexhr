@@ -12,6 +12,12 @@ public class Employee {
     public String lastName;
     public String email;
     public String jobTitle;
+    public Long departmentId;
+    public String phone;
+    public String address;
+    public String profileImageUrl;
+    @Column(insertable=false,updatable=false) public java.time.Instant createdAt;
+    @Column(insertable=false) public java.time.Instant updatedAt;
     public LocalDate joiningDate;
     public String employmentStatus;
 }
