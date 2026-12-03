@@ -7,6 +7,7 @@ import { ArrowRight, Layers3 } from 'lucide-react'
 import './workspace.css'
 import Workday from './Workday'
 import Admin from './Admin'
+import { Personal, Recovery } from './Personal'
 
 const api = axios.create({ baseURL: '/api' })
 type Profile = {firstName:string; lastName:string; email:string; role:string; employeeCode:string}
@@ -46,6 +47,7 @@ function Access({registering, onLogin}:{registering:boolean; onLogin:(s:Session)
       <label>Password<input type="password" autoComplete={registering?'new-password':'current-password'} {...register('password')}/></label>
       {message && <p role="alert">{message}</p>}
       <button disabled={isSubmitting}>{isSubmitting?'Please wait…':registering?'Create account':'Sign in'} <ArrowRight size={16}/></button>
+      {!registering && <Link to="/recovery">Forgot password?</Link>}
       <Link to={registering?'/login':'/register'}>{registering?'Back to sign in':'Register as an employee'}</Link>
     </form></section>
   </main>
@@ -61,12 +63,13 @@ export default function App(){
     setSession(null);setMessage('')
   }
   return <Routes>
+    <Route path="/recovery" element={<Recovery/>}/>
     <Route path="/login" element={<Access key="login" registering={false} onLogin={setSession}/>}/>
     <Route path="/register" element={<Access key="register" registering onLogin={setSession}/>}/>
     <Route path="/" element={session?<main className="profile"><h1>NEXHR</h1><p className="eyebrow">My profile</p>
       <h2>{session.user.firstName} {session.user.lastName}</h2><p>{session.user.email}</p>
       <dl><dt>Employee ID</dt><dd>{session.user.employeeCode}</dd><dt>Access level</dt><dd>{session.user.role}</dd></dl>
-      {session.user.role==="ADMIN" && <Admin token={session.accessToken}/>}<Workday token={session.accessToken} onExpired={expire}/><button onClick={logout}>Sign out</button>{message && <p role="alert">{message}</p>}</main>:<Navigate to="/login" replace/>}/>
+      <Personal token={session.accessToken}/>{session.user.role==="ADMIN" && <Admin token={session.accessToken}/>}<Workday token={session.accessToken} onExpired={expire}/><button onClick={logout}>Sign out</button>{message && <p role="alert">{message}</p>}</main>:<Navigate to="/login" replace/>}/>
     <Route path="*" element={<Navigate to="/" replace/>}/>
   </Routes>
 }

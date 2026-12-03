@@ -52,3 +52,23 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build images
         run: docker compose build
+      - name: Start stack and verify proxied registration and persistence
+        shell: bash
+        run: |
+          export JWT_SECRET="$(openssl rand -base64 32)"
+          export POSTGRES_PASSWORD="$(openssl rand -hex 20)"
+          docker compose up -d
+          for attempt in {1..60}; do
+            if curl -fsS http://localhost:8080/health; then break; fi
+            sleep 2
+          done
+          curl --retry 5 --retry-connrefused -fsS http://localhost:3000/ > /dev/null
+          curl -fsS -H 'Content-Type: application/json' -d '{"firstName":"CI","lastName":"Employee","email":"compose@example.test","password":"temporary test password"}' http://localhost:3000/api/auth/register
+          docker compose restart backend
+          for attempt in {1..60}; do
+            if curl -fsS http://localhost:8080/health; then break; fi
+            sleep 2
+          done
+          curl -fsS -H 'Content-Type: application/json' -d '{"email":"compose@example.test","password":"temporary test password"}' http://localhost:3000/api/auth/login | jq -e '.user.role=="EMPLOYEE" and (.accessToken|length>0)'
+      - if: always()
+        run: docker compose down -v

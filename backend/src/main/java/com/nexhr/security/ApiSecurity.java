@@ -31,12 +31,13 @@ public class ApiSecurity {
         return http.csrf(c->c.disable()).cors(c->c.configurationSource(request->cors))
             .sessionManagement(s->s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .exceptionHandling(e->e.authenticationEntryPoint((req,res,ex)->res.setStatus(401)))
-            .authorizeHttpRequests(a->a.requestMatchers("/api/auth/register","/api/auth/login",
+            .authorizeHttpRequests(a->a.requestMatchers("/api/auth/register","/api/auth/login","/api/auth/reset",
                 "/swagger-ui/**","/swagger-ui.html","/v3/api-docs/**").permitAll()
-                .requestMatchers("/api/auth/me","/api/auth/logout").authenticated()
-                .requestMatchers("/","/login","/register","/index.html","/assets/**","/health").permitAll()
+                .requestMatchers("/api/auth/me","/api/auth/logout","/api/profile","/api/dashboard/employee").authenticated()
+                .requestMatchers("/","/login","/register","/recovery","/index.html","/assets/**","/health").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.POST,"/api/leaves").authenticated()
                 .requestMatchers("/api/attendance/check-in","/api/attendance/check-out","/api/attendance/my","/api/leaves/my","/api/leaves/*/cancel").authenticated()
+                .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/attendance/{id}","/api/leaves/{id}").authenticated()
                 .requestMatchers("/api/leaves/**","/api/attendance/**").hasRole("ADMIN")
                 .requestMatchers("/api/employees/**","/api/dashboard/admin","/api/reports/**").hasRole("ADMIN")
                 .anyRequest().denyAll())

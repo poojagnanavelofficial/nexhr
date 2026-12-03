@@ -4,6 +4,6 @@ import org.springframework.web.bind.annotation.*;
 
 @Controller
 public class WebEntry {
-    @GetMapping({"/","/login","/register"}) public String index(){return "forward:/index.html";}
+    @GetMapping({"/","/login","/register","/recovery"}) public String index(){return "forward:/index.html";}
     @GetMapping("/health") @ResponseBody public String health(){return "ready";}
 }
