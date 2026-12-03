@@ -66,10 +66,10 @@ export default function App(){
     <Route path="/recovery" element={<Recovery/>}/>
     <Route path="/login" element={<Access key="login" registering={false} onLogin={setSession}/>}/>
     <Route path="/register" element={<Access key="register" registering onLogin={setSession}/>}/>
-    <Route path="/" element={session?<main className="profile"><h1>NEXHR</h1><p className="eyebrow">My profile</p>
+    <Route path="/" element={session?<main className="shell"><aside className="rail"><h1><Layers3/> NEXHR</h1><nav aria-label="Workspace"><a href="#profile">My profile</a>{session.user.role==='ADMIN'&&<a href="#administration">Administration</a>}<a href="#workday">My workday</a></nav><button onClick={logout}>Sign out</button></aside><div className="workspace"><header><span>People workspace</span><span className="avatar">{session.user.firstName.slice(0,1)}{session.user.lastName.slice(0,1)}</span></header><section className="profile" id="profile"><p className="eyebrow">My profile</p>
       <h2>{session.user.firstName} {session.user.lastName}</h2><p>{session.user.email}</p>
       <dl><dt>Employee ID</dt><dd>{session.user.employeeCode}</dd><dt>Access level</dt><dd>{session.user.role}</dd></dl>
-      <Personal token={session.accessToken}/>{session.user.role==="ADMIN" && <Admin token={session.accessToken}/>}<Workday token={session.accessToken} onExpired={expire}/><button onClick={logout}>Sign out</button>{message && <p role="alert">{message}</p>}</main>:<Navigate to="/login" replace/>}/>
+      <Personal token={session.accessToken}/></section>{session.user.role==="ADMIN" && <div id="administration"><Admin token={session.accessToken}/></div>}<div id="workday"><Workday token={session.accessToken} onExpired={expire}/></div>{message && <p role="alert">{message}</p>}</div></main>:<Navigate to="/login" replace/>}/>
     <Route path="*" element={<Navigate to="/" replace/>}/>
   </Routes>
 }

@@ -18,6 +18,4 @@ public class AuthController {
     @GetMapping("/me") public Profile me(@AuthenticationPrincipal Profile profile) { return profile; }
     @PostMapping("/logout") @ResponseStatus(HttpStatus.NO_CONTENT)
     public void logout(@AuthenticationPrincipal Profile profile) { service.logout(profile.id()); }
-    @ExceptionHandler(DataIntegrityViolationException.class) @ResponseStatus(HttpStatus.CONFLICT)
-    public void conflict() {}
 }
