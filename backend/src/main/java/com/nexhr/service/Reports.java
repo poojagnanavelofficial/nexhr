@@ -45,6 +45,19 @@ public class Reports {
             return db.queryForList("select "+bucket+" as category,"+measure+" from employees e left join departments d on d.id=e.department_id "+source+
                 " where "+dateColumn+" between :start and :end and (:department='' or d.name=:department) and (:employee=0 or e.id=:employee) and (:status='' or "+statusColumn+"=:status) group by "+bucket+" order by "+bucket,args);
         }
+        if(kind.equals("attendance") && start.equals(end)){
+            return db.queryForList("""
+                select e.employee_code,e.first_name,e.last_name,d.name as department,cast(:date as date) as attendance_date,
+                a.check_in,a.check_out,a.working_hours,coalesce(a.status,'ABSENT') as status
+                from employees e left join departments d on e.department_id=d.id
+                left join attendance a on a.employee_id=e.id and a.attendance_date=:date
+                where (a.id is not null or (e.employment_status='ACTIVE' and e.joining_date<=:date
+                   and :date<=current_date and not exists(select 1 from leave_requests l where l.employee_id=e.id
+                      and l.status='APPROVED' and :date between l.start_date and l.end_date)))
+                and (:department='' or d.name=:department) and (:employee=0 or e.id=:employee)
+                and (:status='' or coalesce(a.status,'ABSENT')=:status) order by e.last_name,e.id
+                """,Map.of("date",start,"department",department,"employee",employee==null?0:employee,"status",status));
+        }
         String select,join,date,condition;
         switch(kind){
             case "employees" -> {select="e.employee_code,e.first_name,e.last_name,e.email,d.name as department,e.job_title,e.joining_date,e.employment_status";join="";date="e.joining_date";condition="e.employment_status";}

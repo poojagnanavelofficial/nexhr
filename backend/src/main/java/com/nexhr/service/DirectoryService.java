@@ -51,13 +51,16 @@ public class DirectoryService {
     }
     public Page<Details> search(String q,String department,String title,String status,Pageable page){
         String source="""
-            from employees e left join departments d on e.department_id=d.id where
+            from employees e join users u on u.employee_id=e.id left join departments d on e.department_id=d.id where
             lower(concat_ws(' ',e.employee_code,e.first_name,e.last_name,e.email,d.name,e.job_title)) like :q
             and (:d='' or d.name=:d) and (:t='' or e.job_title=:t) and (:s='' or e.employment_status=:s)
             """;
         var args=new MapSqlParameterSource().addValue("q","%"+q.toLowerCase(Locale.ROOT)+"%")
             .addValue("d",department).addValue("t",title).addValue("s",status).addValue("limit",page.getPageSize()).addValue("offset",page.getOffset());
-        var columns=Map.of("id","e.id","name","e.last_name","email","e.email","department","d.name","jobTitle","e.job_title","employmentStatus","e.employment_status");
+        var columns=Map.ofEntries(Map.entry("id","e.id"),Map.entry("name","e.last_name"),Map.entry("firstName","e.first_name"),
+            Map.entry("lastName","e.last_name"),Map.entry("employeeCode","e.employee_code"),Map.entry("email","e.email"),
+            Map.entry("department","d.name"),Map.entry("jobTitle","e.job_title"),Map.entry("joiningDate","e.joining_date"),
+            Map.entry("role","u.role"),Map.entry("employmentStatus","e.employment_status"));
         var order=page.getSort().stream().findFirst().orElse(Sort.Order.asc("name"));
         String sort=columns.getOrDefault(order.getProperty(),"e.last_name")+(order.isDescending()?" desc":" asc")+", e.id";
         var ids=db.queryForList("select e.id "+source+" order by "+sort+" limit :limit offset :offset",args,Long.class);

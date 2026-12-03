@@ -16,3 +16,4 @@
 @media(prefers-reduced-motion:no-preference){.workflow button,.rail a{transition:background-color .16s,box-shadow .16s}.workflow button:hover{box-shadow:0 2px 9px #2a285130}}
 @media(max-width:800px){.shell{grid-template-columns:1fr}.rail{padding:14px 18px;gap:12px;flex-direction:row;align-items:center;flex-wrap:wrap}.rail nav{display:flex;flex-wrap:wrap}.rail button{margin:0}.workspace>header{height:50px}}
 @media print{.shell{display:block}.rail,.workspace>header,.workspace>.profile,#workday{display:none}.workspace{padding:0}.workspace>div>.admin{border:0}.admin .scroll{overflow:visible}}
+.workflow th .sort{padding:0;color:#44506a;background:transparent;white-space:nowrap;text-transform:inherit;font:inherit}
