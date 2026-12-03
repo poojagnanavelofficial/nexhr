@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useState, useCallback } from 'react'
 import axios from 'axios'
 import { Link, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { ArrowRight, Layers3 } from 'lucide-react'
 import './workspace.css'
+import Workday from './Workday'
 
 const api = axios.create({ baseURL: '/api' })
 type Profile = {firstName:string; lastName:string; email:string; role:string; employeeCode:string}
@@ -51,6 +52,7 @@ function Access({registering, onLogin}:{registering:boolean; onLogin:(s:Session)
 
 export default function App(){
   const [session,setSession]=useState<Session|null>(null)
+  const expire=useCallback(()=>setSession(null),[])
   const [message,setMessage]=useState('')
   async function logout(){
     try {await api.post('/auth/logout',{}, {headers:{Authorization:'Bearer '+session?.accessToken}})}
@@ -63,7 +65,7 @@ export default function App(){
     <Route path="/" element={session?<main className="profile"><h1>NEXHR</h1><p className="eyebrow">My profile</p>
       <h2>{session.user.firstName} {session.user.lastName}</h2><p>{session.user.email}</p>
       <dl><dt>Employee ID</dt><dd>{session.user.employeeCode}</dd><dt>Access level</dt><dd>{session.user.role}</dd></dl>
-      <button onClick={logout}>Sign out</button>{message && <p role="alert">{message}</p>}</main>:<Navigate to="/login" replace/>}/>
+      <Workday token={session.accessToken} onExpired={expire}/><button onClick={logout}>Sign out</button>{message && <p role="alert">{message}</p>}</main>:<Navigate to="/login" replace/>}/>
     <Route path="*" element={<Navigate to="/" replace/>}/>
   </Routes>
 }

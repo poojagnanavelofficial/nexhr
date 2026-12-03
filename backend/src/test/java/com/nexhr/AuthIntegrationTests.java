@@ -29,6 +29,23 @@ class AuthIntegrationTests {
         String bearer="Bearer "+json.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
         api.perform(get("/api/auth/me").header("Authorization",bearer)).andExpect(status().isOk());
         api.perform(get("/api/employees").header("Authorization",bearer)).andExpect(status().isForbidden());
+        api.perform(post("/api/attendance/check-out").header("Authorization",bearer)).andExpect(status().isConflict());
+        api.perform(post("/api/attendance/check-in").header("Authorization",bearer)).andExpect(status().isOk());
+        api.perform(post("/api/attendance/check-in").header("Authorization",bearer)).andExpect(status().isConflict());
+        api.perform(post("/api/attendance/check-out").header("Authorization",bearer)).andExpect(status().isOk());
+        String leave="""
+            {"type":"CASUAL","startDate":"2099-04-05","endDate":"2099-04-06","reason":"Family visit"}
+            """;
+        var application=api.perform(post("/api/leaves").header("Authorization",bearer)
+            .contentType("application/json").content(leave)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.days").value(2)).andReturn();
+        long leaveId=json.readTree(application.getResponse().getContentAsString()).get("id").asLong();
+        api.perform(post("/api/leaves").header("Authorization",bearer).contentType("application/json")
+            .content(leave)).andExpect(status().isConflict());
+        api.perform(put("/api/leaves/"+leaveId+"/approve").header("Authorization",bearer)
+            .contentType("application/json").content("{}")).andExpect(status().isForbidden());
+        api.perform(put("/api/leaves/"+leaveId+"/cancel").header("Authorization",bearer))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CANCELLED"));
         api.perform(post("/api/auth/logout").header("Authorization",bearer)).andExpect(status().isNoContent());
         api.perform(get("/api/auth/me").header("Authorization",bearer)).andExpect(status().isUnauthorized());
     }
