@@ -34,6 +34,9 @@ public class ApiSecurity {
             .authorizeHttpRequests(a->a.requestMatchers("/api/auth/register","/api/auth/login",
                 "/swagger-ui/**","/swagger-ui.html","/v3/api-docs/**").permitAll()
                 .requestMatchers("/api/auth/me","/api/auth/logout").authenticated()
+                .requestMatchers(org.springframework.http.HttpMethod.POST,"/api/leaves").authenticated()
+                .requestMatchers("/api/attendance/check-in","/api/attendance/check-out","/api/attendance/my","/api/leaves/my","/api/leaves/*/cancel").authenticated()
+                .requestMatchers("/api/leaves/**","/api/attendance/**").hasRole("ADMIN")
                 .requestMatchers("/api/employees/**","/api/dashboard/admin","/api/reports/**").hasRole("ADMIN")
                 .anyRequest().denyAll())
             .addFilterBefore(new OncePerRequestFilter() {
