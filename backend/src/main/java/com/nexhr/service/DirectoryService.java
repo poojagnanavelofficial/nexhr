@@ -30,6 +30,7 @@ public class DirectoryService {
             e.joiningDate,e.employmentStatus,a.role,e.address,e.profileImageUrl,e.createdAt,e.updatedAt);
     }
     public Details save(Long id,Long actor,Edit f){
+        if(actor>0)db.queryForObject("select set_config('nexhr.actor_id',cast(u.id as text),true) from users u where u.employee_id=:id",Map.of("id",actor),String.class);
         if(id==null){
             if(f.password()==null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Initial password required");
             id=auth.register(new Registration(f.firstName(),f.lastName(),f.email(),f.password())).employeeId();
@@ -46,6 +47,7 @@ public class DirectoryService {
         accounts.flush();return details(id);
     }
     public void deactivate(Long id,Long actor){
+        db.queryForObject("select set_config('nexhr.actor_id',cast(u.id as text),true) from users u where u.employee_id=:id",Map.of("id",actor),String.class);
         if(id.equals(actor))throw new ResponseStatusException(HttpStatus.CONFLICT);
         Account a=account(id);a.enabled=false;a.sessionVersion++;a.employee.employmentStatus="INACTIVE";a.employee.updatedAt=Instant.now();
     }

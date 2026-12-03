@@ -17,6 +17,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class AuthIntegrationTests {
     @Autowired MockMvc api;
     @Autowired ObjectMapper json;
+    @Test void rejectsInvalidRegistrationAndUnsignedRequests() throws Exception {
+        api.perform(post("/api/auth/register").contentType("application/json").content("{}"))
+            .andExpect(status().isBadRequest());
+        api.perform(get("/api/dashboard/admin")).andExpect(status().isUnauthorized());
+        api.perform(get("/api/auth/me").header("Authorization","Bearer invalid")).andExpect(status().isUnauthorized());
+        api.perform(post("/api/auth/login").contentType("application/json")
+            .content("{\"email\":\"someone@example.test\",\"password\":\"unrecognized password\"}"))
+            .andExpect(status().isUnauthorized());
+    }
     @Test void employeeRegistrationLoginAndRevocation() throws Exception {
         String credentials="""
             {"firstName":"Test","lastName":"Employee","email":"employee@example.test",

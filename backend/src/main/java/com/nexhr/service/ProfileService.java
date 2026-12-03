@@ -23,6 +23,7 @@ public class ProfileService {
         this.accounts=accounts;this.db=db;this.directory=directory;this.encoder=encoder;
     }
     public Details update(Long id,Contact f){
+        db.queryForObject("select set_config('nexhr.actor_id',cast(id as text),true) from users where employee_id=?",String.class,id);
         Employee e=accounts.findByEmployeeId(id).orElseThrow().employee;
         e.phone=f.phone();e.address=f.address();e.profileImageUrl=f.profileImageUrl();e.updatedAt=java.time.Instant.now();
         return directory.details(id);

@@ -28,6 +28,7 @@ public class WorkService {
     }
     public Shift punch(Long employeeId,boolean entering) {
         db.find(Employee.class,employeeId,LockModeType.PESSIMISTIC_WRITE);
+        db.createNativeQuery("select set_config('nexhr.actor_id',cast(id as text),true) from users where employee_id=:employee").setParameter("employee",employeeId).getSingleResult();
         ZonedDateTime now=ZonedDateTime.now(zone);
         Attendance a=shifts.findByEmployeeIdAndAttendanceDate(employeeId,now.toLocalDate()).orElse(null);
         if(entering){
@@ -44,10 +45,11 @@ public class WorkService {
         return Shift.from(shifts.save(a));
     }
     public Leave apply(Long employeeId,Application f) {
-        db.find(Employee.class,employeeId,LockModeType.PESSIMISTIC_WRITE);
         long days=ChronoUnit.DAYS.between(f.startDate(),f.endDate())+1;
         if(f.startDate().isBefore(LocalDate.now(zone)) || days<1 || days>999)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Invalid leave dates");
+        db.find(Employee.class,employeeId,LockModeType.PESSIMISTIC_WRITE);
+        db.createNativeQuery("select set_config('nexhr.actor_id',cast(id as text),true) from users where employee_id=:employee").setParameter("employee",employeeId).getSingleResult();
         if(leaves.existsByEmployeeIdAndStatusInAndStartDateLessThanEqualAndEndDateGreaterThanEqual(
             employeeId,List.of("PENDING","APPROVED"),f.endDate(),f.startDate())) throw conflict("Overlapping leave");
         LeaveRequest l=new LeaveRequest(); l.employeeId=employeeId; l.leaveType=f.type();
@@ -62,6 +64,7 @@ public class WorkService {
         if(decision.equals("CANCELLED")?!own:own || !actor.role().equals("ADMIN"))
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         if(!l.status.equals("PENDING")) throw conflict("Request already resolved");
+        db.createNativeQuery("select set_config('nexhr.actor_id',:actor,true)").setParameter("actor",actor.id().toString()).getSingleResult();
         l.status=decision; l.reviewedBy=actor.id(); l.reviewedAt=Instant.now(); l.adminRemarks=remarks;
         return Leave.from(l);
     }
