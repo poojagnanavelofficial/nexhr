@@ -51,7 +51,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build images
-        run: docker compose build
+        run: POSTGRES_PASSWORD="$(openssl rand -hex 20)" docker compose build
       - name: Start stack and verify proxied registration and persistence
         shell: bash
         run: |
@@ -86,4 +86,4 @@ jobs:
           name: nexhr-screenshots
           path: screenshots/
       - if: always()
-        run: docker compose down -v
+        run: POSTGRES_PASSWORD=unused-on-teardown docker compose down -v

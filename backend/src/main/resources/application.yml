@@ -4,7 +4,7 @@ spring:
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/nexhr}
     username: ${DB_USERNAME:nexhr}
-    password: ${DB_PASSWORD:nexhr_dev_only}
+    password: ${DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
   jpa:
     hibernate:

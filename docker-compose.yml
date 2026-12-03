@@ -6,7 +6,7 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-nexhr}
       POSTGRES_USER: ${POSTGRES_USER:-nexhr}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-nexhr_dev_only}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     ports:
       - "5432:5432"
     volumes:
@@ -24,7 +24,7 @@ services:
     environment:
       DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-nexhr}
       DB_USERNAME: ${POSTGRES_USER:-nexhr}
-      DB_PASSWORD: ${POSTGRES_PASSWORD:-nexhr_dev_only}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       JWT_SECRET: ${JWT_SECRET}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}

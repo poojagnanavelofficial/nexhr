@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useEffect } from 'react'
 import axios from 'axios'
 import { Link, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
@@ -57,6 +57,12 @@ export default function App(){
   const [session,setSession]=useState<Session|null>(null)
   const expire=useCallback(()=>setSession(null),[])
   const [message,setMessage]=useState('')
+  useEffect(()=>{
+    if(!session)return
+    const claim=JSON.parse(atob(session.accessToken.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))) as {exp:number}
+    const timer=setTimeout(()=>{expire();setMessage('Your session expired. Sign in again.')},Math.max(0,claim.exp*1000-Date.now()))
+    return ()=>clearTimeout(timer)
+  },[session,expire])
   async function logout(){
     try {await api.post('/auth/logout',{}, {headers:{Authorization:'Bearer '+session?.accessToken}})}
     catch(error){if(!axios.isAxiosError(error)||error.response?.status!==401){setMessage('Sign out failed. Please try again.'); return}}
