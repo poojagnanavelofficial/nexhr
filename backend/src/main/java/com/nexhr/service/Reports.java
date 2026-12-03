@@ -32,6 +32,19 @@ public class Reports {
     }
     public List<Map<String,Object>> rows(String kind,LocalDate start,LocalDate end,String department,Long employee,String status){
         if(start.isAfter(end))throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Invalid dates");
+        if(kind.equals("departments") || kind.equals("monthly") || kind.equals("employee-summary")){
+            boolean departments=kind.equals("departments");
+            String bucket=departments?"coalesce(d.name,'Unassigned')":kind.equals("monthly")?
+                "to_char(a.attendance_date,'YYYY-MM')":"e.employee_code";
+            String measure=departments?"count(*) as employees":"count(a.check_in) as days_attended, coalesce(sum(a.working_hours),0) as hours";
+            String source=departments?"":" join attendance a on a.employee_id=e.id";
+            String dateColumn=departments?"e.joining_date":"a.attendance_date";
+            String statusColumn=departments?"e.employment_status":"a.status";
+            var args=new MapSqlParameterSource().addValue("start",start).addValue("end",end).addValue("department",department)
+                .addValue("employee",employee==null?0:employee).addValue("status",status);
+            return db.queryForList("select "+bucket+" as category,"+measure+" from employees e left join departments d on d.id=e.department_id "+source+
+                " where "+dateColumn+" between :start and :end and (:department='' or d.name=:department) and (:employee=0 or e.id=:employee) and (:status='' or "+statusColumn+"=:status) group by "+bucket+" order by "+bucket,args);
+        }
         String select,join,date,condition;
         switch(kind){
             case "employees" -> {select="e.employee_code,e.first_name,e.last_name,e.email,d.name as department,e.job_title,e.joining_date,e.employment_status";join="";date="e.joining_date";condition="e.employment_status";}

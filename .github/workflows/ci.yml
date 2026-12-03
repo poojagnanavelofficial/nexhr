@@ -57,6 +57,11 @@ jobs:
         run: |
           export JWT_SECRET="$(openssl rand -base64 32)"
           export POSTGRES_PASSWORD="$(openssl rand -hex 20)"
+          export ADMIN_EMAIL=admin@example.test
+          export ADMIN_PASSWORD="$(openssl rand -hex 24)"
+          echo "::add-mask::$ADMIN_PASSWORD"
+          echo "ADMIN_EMAIL=$ADMIN_EMAIL" >> "$GITHUB_ENV"
+          echo "ADMIN_PASSWORD=$ADMIN_PASSWORD" >> "$GITHUB_ENV"
           docker compose up -d
           for attempt in {1..60}; do
             if curl -fsS http://localhost:8080/health; then break; fi
@@ -70,5 +75,15 @@ jobs:
             sleep 2
           done
           curl -fsS -H 'Content-Type: application/json' -d '{"email":"compose@example.test","password":"temporary test password"}' http://localhost:3000/api/auth/login | jq -e '.user.role=="EMPLOYEE" and (.accessToken|length>0)'
+      - name: Run Chromium acceptance scenarios
+        run: |
+          npm install --prefix e2e --no-package-lock playwright@1.56.1
+          ./e2e/node_modules/.bin/playwright install --with-deps chromium
+          node e2e/workspace.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nexhr-screenshots
+          path: screenshots/
       - if: always()
         run: docker compose down -v
