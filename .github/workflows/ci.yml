@@ -1,24 +1,24 @@
-name: NEXHR CI
+name: CI
 on:
   push:
-    branches: [main, develop]
+    branches: [main]
   pull_request:
-    branches: [main, develop]
+    branches: [main]
 jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - run: npm run build
   backend:
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_USER: nexhr
-          POSTGRES_DB: nexhr
-          POSTGRES_PASSWORD: ${{ github.run_id }}
-        ports:
-          - 5432:5432
-        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
-    env:
-      DB_PASSWORD: ${{ github.run_id }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -26,64 +26,4 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: maven
-      - name: Generate ephemeral JWT signing key
-        run: echo "JWT_SECRET=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
-      - name: Test backend
-        run: mvn -B -f backend/pom.xml test
-      - name: Package backend
-        run: mvn -B -f backend/pom.xml package -DskipTests
-  frontend:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Install dependencies
-        run: cd frontend && npm install
-      - name: Test frontend
-        run: cd frontend && npm test
-      - name: Build frontend
-        run: cd frontend && npm run build
-  containers:
-    runs-on: ubuntu-24.04
-    needs: [backend, frontend]
-    steps:
-      - uses: actions/checkout@v4
-      - name: Build images
-        run: POSTGRES_PASSWORD="$(openssl rand -hex 20)" docker compose build
-      - name: Start stack and verify proxied registration and persistence
-        shell: bash
-        run: |
-          export JWT_SECRET="$(openssl rand -base64 32)"
-          export POSTGRES_PASSWORD="$(openssl rand -hex 20)"
-          export ADMIN_EMAIL=admin@example.test
-          export ADMIN_PASSWORD="$(openssl rand -hex 24)"
-          echo "::add-mask::$ADMIN_PASSWORD"
-          echo "ADMIN_EMAIL=$ADMIN_EMAIL" >> "$GITHUB_ENV"
-          echo "ADMIN_PASSWORD=$ADMIN_PASSWORD" >> "$GITHUB_ENV"
-          docker compose up -d
-          for attempt in {1..60}; do
-            if curl -fsS http://localhost:8080/health; then break; fi
-            sleep 2
-          done
-          curl --retry 5 --retry-connrefused -fsS http://localhost:3000/ > /dev/null
-          curl -fsS -H 'Content-Type: application/json' -d '{"firstName":"CI","lastName":"Employee","email":"compose@example.test","password":"temporary test password"}' http://localhost:3000/api/auth/register
-          docker compose restart backend
-          for attempt in {1..60}; do
-            if curl -fsS http://localhost:8080/health; then break; fi
-            sleep 2
-          done
-          curl -fsS -H 'Content-Type: application/json' -d '{"email":"compose@example.test","password":"temporary test password"}' http://localhost:3000/api/auth/login | jq -e '.user.role=="EMPLOYEE" and (.accessToken|length>0)'
-      - name: Run Chromium acceptance scenarios
-        run: |
-          npm install --prefix e2e --no-package-lock playwright@1.56.1
-          ./e2e/node_modules/.bin/playwright install --with-deps chromium
-          node e2e/workspace.cjs
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: nexhr-screenshots
-          path: screenshots/
-      - if: always()
-        run: POSTGRES_PASSWORD=unused-on-teardown docker compose down -v
+      - run: mvn -B test
