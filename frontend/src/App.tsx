@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { ArrowRight, Layers3 } from 'lucide-react'
 import './workspace.css'
 import Workday from './Workday'
+import Admin from './Admin'
 
 const api = axios.create({ baseURL: '/api' })
 type Profile = {firstName:string; lastName:string; email:string; role:string; employeeCode:string}
@@ -65,7 +66,7 @@ export default function App(){
     <Route path="/" element={session?<main className="profile"><h1>NEXHR</h1><p className="eyebrow">My profile</p>
       <h2>{session.user.firstName} {session.user.lastName}</h2><p>{session.user.email}</p>
       <dl><dt>Employee ID</dt><dd>{session.user.employeeCode}</dd><dt>Access level</dt><dd>{session.user.role}</dd></dl>
-      <Workday token={session.accessToken} onExpired={expire}/><button onClick={logout}>Sign out</button>{message && <p role="alert">{message}</p>}</main>:<Navigate to="/login" replace/>}/>
+      {session.user.role==="ADMIN" && <Admin token={session.accessToken}/>}<Workday token={session.accessToken} onExpired={expire}/><button onClick={logout}>Sign out</button>{message && <p role="alert">{message}</p>}</main>:<Navigate to="/login" replace/>}/>
     <Route path="*" element={<Navigate to="/" replace/>}/>
   </Routes>
 }

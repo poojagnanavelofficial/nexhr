@@ -1,0 +1,72 @@
+import { useEffect, useMemo, useState } from 'react'
+import axios from 'axios'
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip } from 'recharts'
+
+type Row=Record<string,string|number|null>
+type Dashboard={active:number;inactive:number;total:number;present:number;absent:number;pending:number;on_leave:number;departments:Row[];trend:Row[];leaveStatuses:Row[];recentEmployees:Row[];recentLeaves:Row[]}
+const sections=['Overview','Employees','Leave review','Reports'] as const
+type Section=typeof sections[number]
+function Records({rows,actions}:{rows:Row[];actions?:(row:Row)=>React.ReactNode}){
+  if(!rows.length)return <p>No matching records.</p>
+  const columns=Object.keys(rows[0])
+  return <div className="scroll"><table><thead><tr>{columns.map(k=><th key={k}>{k.replace(/_/g,' ')}</th>)}{actions&&<th>Actions</th>}</tr></thead>
+    <tbody>{rows.map((r,i)=><tr key={String(r.id??i)}>{columns.map(k=><td key={k}>{r[k]??'—'}</td>)}{actions&&<td>{actions(r)}</td>}</tr>)}</tbody></table></div>
+}
+function exportRows(rows:Row[]){
+  if(!rows.length)return
+  const cell=(v:unknown)=>{let s=String(v??'');if(/^[=+@\-\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'}
+  const keys=Object.keys(rows[0])
+  const csv=[keys,...rows.map(r=>keys.map(k=>r[k]))].map(row=>row.map(cell).join(',')).join('\r\n')
+  const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}))
+  const a=document.createElement('a');a.href=url;a.download='nexhr-report.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),500)
+}
+export default function Admin({token}:{token:string}){
+  const api=useMemo(()=>axios.create({baseURL:'/api',headers:{Authorization:'Bearer '+token}}),[token])
+  const [section,setSection]=useState<Section>('Overview')
+  const [data,setData]=useState<Dashboard|null>(null),[rows,setRows]=useState<Row[]>([])
+  const [message,setMessage]=useState(''),[busy,setBusy]=useState(false),[revision,refresh]=useState(0)
+  const [q,setQ]=useState(''),[department,setDepartment]=useState(''),[status,setStatus]=useState(''),[kind,setKind]=useState('employees')
+  const [start,setStart]=useState(''),[end,setEnd]=useState(''),[page,setPage]=useState(0),[count,setCount]=useState(0)
+  const [size,setSize]=useState(10),[sort,setSort]=useState('name,asc'),[editing,setEditing]=useState<Row|null>(null)
+  useEffect(()=>{
+    const c=new AbortController();setBusy(true);setMessage('')
+    const timer=setTimeout(async()=>{
+      try{
+        const path=section==='Overview'?'/dashboard/admin':section==='Employees'?'/employees':section==='Leave review'?'/leaves':'/reports/'+kind
+        const res=await api.get(path,{signal:c.signal,params:{q,department,status,start:start||undefined,end:end||undefined,page,size,sort:section==='Employees'?sort:'id,desc'}})
+        if(section==='Overview')setData(res.data)
+        else if(section==='Reports')setRows(res.data)
+        else {setRows(res.data.content);setCount(res.data.totalPages)}
+      }catch{if(!c.signal.aborted)setMessage('Unable to load records. Check your session and filters.')}
+      finally{if(!c.signal.aborted)setBusy(false)}
+    },220)
+    return ()=>{clearTimeout(timer);c.abort()}
+  },[api,section,kind,q,department,status,start,end,page,size,sort,revision])
+  async function mutate(method:string,url:string,body?:unknown){
+    try{await api.request({method,url,data:body});setEditing(null);refresh(n=>n+1)}
+    catch{setMessage('Change could not be saved. Check the values and permissions.')}
+  }
+  const reset=()=>{setQ('');setDepartment('');setStatus('');setStart('');setEnd('');setPage(0);setEditing(null)}
+  return <section className="workflow admin"><nav aria-label="Administration">{sections.map(s=><button key={s} aria-pressed={s===section} onClick={()=>{reset();setSection(s)}}>{s}</button>)}</nav>
+    <h2>{section}</h2>{message&&<p role="alert">{message}</p>}
+    {section==='Overview'&&data&&<><div className="metrics">{Object.entries({Employees:data.total,Active:data.active,Inactive:data.inactive,'Present today':data.present,'Absent today':data.absent,'On leave':data.on_leave,Pending:data.pending}).map(([k,v])=><article key={k}><small>{k}</small><strong>{v}</strong></article>)}</div>
+      {[['Department distribution',data.departments,'name','total'],['Attendance trend',data.trend,'date','present'],['Leave status',data.leaveStatuses,'name','total']].map(([title,series,x,y])=><section key={String(title)}><h3>{String(title)}</h3>
+        {(series as Row[]).length?<ResponsiveContainer width="100%" height={180}><BarChart data={series as Row[]}><XAxis dataKey={String(x)}/><YAxis allowDecimals={false}/><Tooltip/><Bar dataKey={String(y)} fill="#685ec5" radius={[5,5,0,0]}/></BarChart></ResponsiveContainer>:<p>No records yet.</p>}</section>)}
+      <h3>Recent employees</h3><Records rows={data.recentEmployees}/><h3>Recent leave</h3><Records rows={data.recentLeaves}/></>}
+    {section==='Employees'&&<><div className="actions"><button onClick={()=>setEditing({})}>Add employee</button><label>Search<input value={q} onChange={e=>{setQ(e.target.value);setPage(0)}}/></label>
+      <label>Sort<select value={sort} onChange={e=>setSort(e.target.value)}><option value="name,asc">Name A–Z</option><option value="name,desc">Name Z–A</option><option value="department,asc">Department</option></select></label></div>
+      {editing&&<form key={String(editing.id??'new')} onSubmit={e=>{e.preventDefault();const values=Object.fromEntries(new FormData(e.currentTarget));mutate(editing.id?'put':'post','/employees'+(editing.id?'/'+editing.id:''),values)}}>
+        {['firstName','lastName','email','department','jobTitle','joiningDate','phone','address','profileImageUrl',...(!editing.id?['password']:[])].map(k=><label key={k}>{k.replace(/([A-Z])/g,' $1')}<input name={k} required={!['phone','address','profileImageUrl'].includes(k)} type={k==='joiningDate'?'date':k==='password'?'password':k==='email'?'email':'text'} defaultValue={editing[k]??''}/></label>)}
+        <label>Role<select name="role" defaultValue={editing.role??'EMPLOYEE'}><option>EMPLOYEE</option><option>ADMIN</option></select></label>
+        <label>Status<select name="employmentStatus" defaultValue={editing.employmentStatus??'ACTIVE'}>{['ACTIVE','INACTIVE','TERMINATED'].map(s=><option key={s}>{s}</option>)}</select></label>
+        <button>Save employee</button><button type="button" onClick={()=>setEditing(null)}>Cancel</button></form>}</>}
+    {section==='Reports'&&<div className="actions"><label>Report<select value={kind} onChange={e=>setKind(e.target.value)}>{['employees','attendance','leaves'].map(k=><option key={k}>{k}</option>)}</select></label>
+      <label>From<input type="date" value={start} onChange={e=>setStart(e.target.value)}/></label><label>Through<input type="date" value={end} onChange={e=>setEnd(e.target.value)}/></label>
+      <button disabled={!rows.length||busy} onClick={()=>exportRows(rows)}>Export CSV</button><button onClick={()=>window.print()}>Print</button></div>}
+    {(section==='Employees'||section==='Reports')&&<div className="actions"><label>Department<input value={department} onChange={e=>{setDepartment(e.target.value);setPage(0)}}/></label>
+      <label>Status<input value={status} onChange={e=>{setStatus(e.target.value);setPage(0)}}/></label><button onClick={reset}>Clear filters</button></div>}
+    {busy?<p role="status">Loading…</p>:section!=='Overview'&&!message&&<Records rows={rows} actions={section==='Employees'?r=><><button onClick={()=>setEditing(r)}>Edit</button><button onClick={()=>{if(confirm('Deactivate this employee?'))mutate('delete','/employees/'+r.id)}}>Deactivate</button></>:section==='Leave review'?r=>r.status==='PENDING'&&['approve','reject'].map(op=><button key={op} onClick={()=>{const remarks=prompt('Review remarks');if(remarks!==null)mutate('put','/leaves/'+r.id+'/'+op,{remarks})}}>{op}</button>):undefined}/>}
+    {(section==='Employees'||section==='Leave review')&&<div className="actions"><label>Rows<select value={size} onChange={e=>{setSize(Number(e.target.value));setPage(0)}}>{[10,25,50].map(n=><option key={n}>{n}</option>)}</select></label>
+      <button disabled={page===0} onClick={()=>setPage(n=>n-1)}>Previous</button><button disabled={page+1>=count} onClick={()=>setPage(n=>n+1)}>Next</button></div>}
+  </section>
+}
